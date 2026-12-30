@@ -1,0 +1,62 @@
+# TubePulse AI
+
+![TubePulse AI Command Center (Sample Data)](docs/screenshot-dashboard.png)
+
+**TubePulse AI** is a production-ready Windows 10/11 desktop application for **YouTube Channel Intelligence, Schedule Auditing, and Growth Strategy**. It combines an **embedded persistent YouTube Studio browser** (`WebContentsView`), **automated multi-page screenshot + DOM capture**, **local Google Antigravity multimodal AI analysis** (with Persian/Farsi RTL reporting), and a **local SQLite + Drizzle ORM database**.
+
+---
+
+## Core Features
+- **Embedded Persistent YouTube Studio Browser:** Sign in once inside `persist:yt-studio` (with clean Chrome UA spoofing and `AutomationControlled` disabled) or fast-login via **JSON / Netscape `.txt` Cookie Import** backed up with Windows DPAPI encryption (`safeStorage`).
+- **One-Click Full Channel Auto-Scan & Manual Snap:** Automatically navigates Dashboard, Content → Videos & Scheduled, Shorts, Analytics Overview, Analytics Content (CTR% & AVD), and Audience Heatmap, saving high-DPI PNG screenshots + DOM metrics to local SQLite.
+- **Local Antigravity Multimodal AI Engine:** Auto-detects local `agy` CLI (`%LOCALAPPDATA%\agy\bin\agy.exe` or `PATH`) with live `stream-json` progress, dynamic model selector dropdown (`agy models` + `Auto`), and fallback support for encrypted `GEMINI_API_KEY`, `~/.gemini/oauth_creds.json`, or Google Cloud ADC.
+- **5 Intelligence Modules (with Persian RTL & Rendered Markdown Preview):**
+  1. **Capture Vault & SQLite History** — Offline scan timeline, cross-date metric deltas, TanStack Table video index, and Lightbox screenshot Q&A.
+  2. **Schedule & Release Timing Auditor** — Cross-references upcoming scheduled uploads against the purple Audience Heatmap with New York (ET) + converted Tehran time slots.
+  3. **Deep Channel Diagnostic** — Overall Health Score (0–100), 5-axis Radar Chart, Strengths/Weaknesses, and interactive 30-Day Action Plan checklist.
+  4. **2026/2027 Algorithm Radar** — Maps current YouTube recommendation signals directly to gaps spotted in your Studio captures.
+  5. **High-Growth Video Blueprints** — Kanban Idea Vault with 3 high-CTR title variants, thumbnail concepts, 30s hook scripts, and subscriber conversion levers.
+- **Executive Full Report Export (Markdown & Styled A4 PDF):** Export a single unified dossier combining all 5 modules + embedded Studio capture thumbnails from the Command Center.
+- **2027 Spatial Windows UI:** Frameless custom title bar, Dark / Light / System themes, adjustable font sizes (`S` / `M` / `L` / `XL`), collapsible glass sidebar, and global `Ctrl+K` Command Palette.
+
+---
+
+## 1. First-Time YouTube Studio Login (or Cookie Import)
+1. Launch TubePulse AI and open the **Studio Browser** workspace from the left sidebar.
+2. **Option A — Login Once:** Sign in directly to `https://studio.youtube.com` inside the embedded browser. Your session persists automatically in `persist:yt-studio`.
+3. **Option B — Fast Cookie Import:** Click **Import Cookies** in the floating Studio HUD bar and paste Chrome cookies in **JSON** or **Netscape `.txt`** format.
+4. Click **Full Auto-Scan** to capture all 6 Studio views, or browse to any specific video's retention chart and click **Snap Screen**.
+
+---
+
+## 2. Verifying Local Antigravity (`agy`) Authentication on Windows
+TubePulse AI automatically detects your local Antigravity CLI at `%LOCALAPPDATA%\agy\bin\agy.exe` (or via `PATH`).
+
+```powershell
+where.exe agy
+agy models
+```
+Open **Diagnostics & Settings** from the top title bar to verify status, select your preferred model (or **Auto**), or configure an optional DPAPI-encrypted `GEMINI_API_KEY` fallback.
+
+---
+
+## 3. Running in Development Mode
+```powershell
+npm install --ignore-scripts
+node node_modules/electron/install.js
+npx electron-builder install-app-deps
+npm run dev
+```
+
+## 4. Packaging the Windows `.exe` Installer
+```powershell
+npm run build:win
+```
+Outputs both the NSIS installer (`release/TubePulse AI-Setup-1.0.0.exe`) and direct runnable executable (`release/win-unpacked/TubePulse AI.exe`).
+
+---
+
+## Tech Stack
+- **Desktop:** Electron, `WebContentsView`, `safeStorage` (Windows DPAPI), `electron-builder`
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Framer Motion, Lucide Icons, Recharts, TanStack Table, TanStack Query
+- **Database:** `better-sqlite3` + Drizzle ORM (`%APPDATA%\TubePulseAI\tubepulse.db`)

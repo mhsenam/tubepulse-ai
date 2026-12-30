@@ -1,0 +1,26 @@
+appId: com.tubepulse.ai.desktop
+productName: TubePulse AI
+copyright: Copyright © 2026-2027 TubePulse AI
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+asarUnpack:
+  - node_modules/better-sqlite3/**/*
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: "${productName}-Setup-${version}.${ext}"
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: TubePulse AI
+  uninstallDisplayName: TubePulse AI
+  deleteAppDataOnUninstall: false
