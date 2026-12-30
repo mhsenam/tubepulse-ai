@@ -32,18 +32,45 @@ export interface StudioSessionStatus {
   checkedAt: string;
 }
 
+export type AiProviderKind =
+  | 'antigravity_cli'
+  | 'claude_cli'
+  | 'codex_cli'
+  | 'google_adc'
+  | 'gemini_oauth'
+  | 'gemini_api_key'
+  | 'none';
+
+export type PreferredProviderSetting =
+  | 'auto'
+  | 'antigravity_cli'
+  | 'claude_cli'
+  | 'codex_cli'
+  | 'gemini_fallback';
+
+export interface DetectedProviderInfo {
+  id: 'antigravity_cli' | 'claude_cli' | 'codex_cli' | 'gemini_fallback';
+  name: string;
+  available: boolean;
+  binaryPath?: string;
+  version?: string;
+  details: string;
+}
+
 export interface AiModelOption {
   id: string;
   label: string;
+  provider: PreferredProviderSetting;
 }
 
 export interface AiEngineStatus {
   ready: boolean;
-  provider: 'antigravity_cli' | 'google_adc' | 'gemini_oauth' | 'gemini_api_key' | 'none';
+  provider: AiProviderKind;
   binaryPath?: string;
   model: string;
   authenticated: boolean;
   details: string;
+  detectedProviders: DetectedProviderInfo[];
   checkedAt: string;
 }
 
@@ -253,6 +280,7 @@ export interface AppSettingsMap {
   timezone: string;
   captureWaitMs: number;
   reportLanguage: 'fa' | 'en';
+  preferredProvider: PreferredProviderSetting;
   preferredModel: string;
   themeMode: ThemeMode;
   fontScale: FontScale;

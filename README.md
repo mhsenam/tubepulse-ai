@@ -9,7 +9,7 @@
 ## Core Features
 - **Embedded Persistent YouTube Studio Browser:** Sign in once inside `persist:yt-studio` (with clean Chrome UA spoofing and `AutomationControlled` disabled) or fast-login via **JSON / Netscape `.txt` Cookie Import** backed up with Windows DPAPI encryption (`safeStorage`).
 - **One-Click Full Channel Auto-Scan & Manual Snap:** Automatically navigates Dashboard, Content → Videos & Scheduled, Shorts, Analytics Overview, Analytics Content (CTR% & AVD), and Audience Heatmap, saving high-DPI PNG screenshots + DOM metrics to local SQLite.
-- **Local Antigravity Multimodal AI Engine:** Auto-detects local `agy` CLI (`%LOCALAPPDATA%\agy\bin\agy.exe` or `PATH`) with live `stream-json` progress, dynamic model selector dropdown (`agy models` + `Auto`), and fallback support for encrypted `GEMINI_API_KEY`, `~/.gemini/oauth_creds.json`, or Google Cloud ADC.
+- **Multi-Provider Local AI Engine (Antigravity, Claude Code & Codex):** Automatically detects locally installed **Antigravity CLI (`agy`)**, **Claude Code CLI (`claude`)**, **OpenAI Codex CLI (`codex`)**, and **Gemini API / OAuth / ADC** fallbacks. Pick your default engine and choose any available model across all detected providers from the **Diagnostics & Settings** dropdown (or leave on **Auto**).
 - **5 Intelligence Modules (with Persian RTL & Rendered Markdown Preview):**
   1. **Capture Vault & SQLite History** — Offline scan timeline, cross-date metric deltas, TanStack Table video index, and Lightbox screenshot Q&A.
   2. **Schedule & Release Timing Auditor** — Cross-references upcoming scheduled uploads against the purple Audience Heatmap with New York (ET) + converted Tehran time slots.
@@ -29,14 +29,18 @@
 
 ---
 
-## 2. Verifying Local Antigravity (`agy`) Authentication on Windows
-TubePulse AI automatically detects your local Antigravity CLI at `%LOCALAPPDATA%\agy\bin\agy.exe` (or via `PATH`).
+## 2. Verifying Local AI CLIs (`agy`, `claude`, `codex`) on Windows
+TubePulse AI automatically detects your local AI CLIs on Windows:
+- **Antigravity CLI (`agy`)**: `%LOCALAPPDATA%\agy\bin\agy.exe` or `PATH` (loads live models via `agy models`)
+- **Claude Code CLI (`claude`)**: WinGet / npm global / `PATH` (`claude.exe` or `claude.cmd`)
+- **OpenAI Codex CLI (`codex`)**: npm global / `PATH` (attaches Studio PNG screenshots natively via `codex exec --image`)
+- **Gemini Fallback**: Encrypted `GEMINI_API_KEY` (Windows DPAPI), `~/.gemini/oauth_creds.json`, or Google Cloud ADC
 
 ```powershell
-where.exe agy
+where.exe agy claude codex
 agy models
 ```
-Open **Diagnostics & Settings** from the top title bar to verify status, select your preferred model (or **Auto**), or configure an optional DPAPI-encrypted `GEMINI_API_KEY` fallback.
+Open **Diagnostics & Settings** from the top title bar to inspect all detected providers and choose your **Default AI Engine** and **Default Model** (including **Auto**).
 
 ---
 

@@ -36,7 +36,7 @@ export const DiagnosticsModal: React.FC<DiagnosticsModalProps> = ({
 }) => {
   const [settings, setSettings] = useState<AppSettingsMap | null>(null);
   const [models, setModels] = useState<AiModelOption[]>([
-    { id: 'auto', label: 'Auto (Recommended Default)' },
+    { id: 'auto', label: 'Auto (Recommended Default)', provider: 'auto' },
   ]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState('');
@@ -72,6 +72,7 @@ export const DiagnosticsModal: React.FC<DiagnosticsModalProps> = ({
         timezone: settings.timezone,
         captureWaitMs: settings.captureWaitMs,
         reportLanguage: settings.reportLanguage,
+        preferredProvider: settings.preferredProvider,
         preferredModel: settings.preferredModel,
         themeMode: settings.themeMode,
         fontScale: settings.fontScale,
@@ -164,6 +165,23 @@ export const DiagnosticsModal: React.FC<DiagnosticsModalProps> = ({
                 )}
                 <p className="text-[11px] text-zinc-400 pt-1">{aiStatus?.details}</p>
               </div>
+              {aiStatus?.detectedProviders && aiStatus.detectedProviders.length > 0 && (
+                <div className="pt-2 border-t border-white/[0.06] flex flex-wrap gap-1.5">
+                  {aiStatus.detectedProviders.map((p) => (
+                    <span
+                      key={p.id}
+                      title={p.details}
+                      className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                        p.available
+                          ? 'bg-[#10B981]/12 border-[#10B981]/30 text-[#10B981]'
+                          : 'bg-white/[0.03] border-white/[0.08] text-zinc-500'
+                      }`}
+                    >
+                      {p.available ? '✓' : '○'} {p.name}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.07] space-y-2">
@@ -246,8 +264,30 @@ export const DiagnosticsModal: React.FC<DiagnosticsModalProps> = ({
                 </label>
 
                 <label className="space-y-1">
+                  <span className="text-[11px] text-zinc-400">Default AI Engine</span>
+                  <select
+                    value={settings.preferredProvider || 'auto'}
+                    onChange={(e) => {
+                      const nextProv = e.target.value as AppSettingsMap['preferredProvider'];
+                      setSettings({
+                        ...settings,
+                        preferredProvider: nextProv,
+                        preferredModel: 'auto',
+                      });
+                    }}
+                    className="w-full px-3 py-2 rounded-lg bg-[#0d0d14] border border-white/10 text-xs text-zinc-100 outline-none focus:border-[#6366F1]"
+                  >
+                    <option value="auto">Auto (Antigravity → Claude → Codex → Gemini)</option>
+                    <option value="antigravity_cli">Antigravity CLI (agy)</option>
+                    <option value="claude_cli">Claude Code CLI (claude)</option>
+                    <option value="codex_cli">OpenAI Codex CLI (codex)</option>
+                    <option value="gemini_fallback">Gemini API / OAuth Fallback</option>
+                  </select>
+                </label>
+
+                <label className="space-y-1">
                   <span className="text-[11px] text-zinc-400 flex items-center justify-between">
-                    <span>Preferred Model</span>
+                    <span>Default Model</span>
                     {loadingModels && <span className="text-[10px] text-[#6366F1]">Loading...</span>}
                   </span>
                   <select
@@ -255,11 +295,18 @@ export const DiagnosticsModal: React.FC<DiagnosticsModalProps> = ({
                     onChange={(e) => setSettings({ ...settings, preferredModel: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg bg-[#0d0d14] border border-white/10 text-xs text-zinc-100 outline-none focus:border-[#6366F1]"
                   >
-                    {models.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
+                    {models
+                      .filter(
+                        (m) =>
+                          m.id === 'auto' ||
+                          settings.preferredProvider === 'auto' ||
+                          m.provider === settings.preferredProvider
+                      )
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
                     {settings.preferredModel &&
                       !models.some((m) => m.id === settings.preferredModel) && (
                         <option value={settings.preferredModel}>{settings.preferredModel}</option>

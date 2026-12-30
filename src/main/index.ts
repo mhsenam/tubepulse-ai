@@ -324,6 +324,9 @@ function registerIpcHandlers(): void {
       timezone: dbRepo.getSetting('timezone', 'America/New_York'),
       captureWaitMs: Number(dbRepo.getSetting('captureWaitMs', '2400')) || 2400,
       reportLanguage: (dbRepo.getSetting('reportLanguage', 'fa') as 'fa' | 'en') || 'fa',
+      preferredProvider:
+        (dbRepo.getSetting('preferredProvider', 'auto') as AppSettingsMap['preferredProvider']) ||
+        'auto',
       preferredModel: dbRepo.getSetting('preferredModel', 'auto'),
       themeMode: (dbRepo.getSetting('themeMode', 'dark') as AppSettingsMap['themeMode']) || 'dark',
       fontScale: (dbRepo.getSetting('fontScale', 'md') as AppSettingsMap['fontScale']) || 'md',
@@ -336,6 +339,8 @@ function registerIpcHandlers(): void {
     if (patch.captureWaitMs !== undefined)
       dbRepo.setSetting('captureWaitMs', String(patch.captureWaitMs));
     if (patch.reportLanguage !== undefined) dbRepo.setSetting('reportLanguage', patch.reportLanguage);
+    if (patch.preferredProvider !== undefined)
+      dbRepo.setSetting('preferredProvider', patch.preferredProvider);
     if (patch.preferredModel !== undefined) dbRepo.setSetting('preferredModel', patch.preferredModel);
     if (patch.themeMode !== undefined) dbRepo.setSetting('themeMode', patch.themeMode);
     if (patch.fontScale !== undefined) dbRepo.setSetting('fontScale', patch.fontScale);

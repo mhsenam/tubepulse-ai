@@ -119,6 +119,10 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           <span className="text-zinc-300 font-medium">
             {aiStatus?.provider === 'antigravity_cli'
               ? 'Antigravity CLI'
+              : aiStatus?.provider === 'claude_cli'
+              ? 'Claude Code'
+              : aiStatus?.provider === 'codex_cli'
+              ? 'Codex CLI'
               : aiStatus?.ready
               ? 'Gemini Fallback'
               : 'AI Offline'}

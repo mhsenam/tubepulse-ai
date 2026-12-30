@@ -143,6 +143,7 @@ function runAutoMigrations(sqlite: Database.Database): void {
   insertSetting.run('timezone', 'America/New_York');
   insertSetting.run('captureWaitMs', '2400');
   insertSetting.run('reportLanguage', 'fa');
+  insertSetting.run('preferredProvider', 'auto');
   insertSetting.run('preferredModel', 'auto');
   insertSetting.run('themeMode', 'dark');
   insertSetting.run('fontScale', 'md');
