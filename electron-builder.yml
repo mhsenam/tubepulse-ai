@@ -11,12 +11,15 @@ files:
 asarUnpack:
   - node_modules/better-sqlite3/**/*
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
         - x64
   artifactName: "${productName}-Setup-${version}.${ext}"
 nsis:
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true

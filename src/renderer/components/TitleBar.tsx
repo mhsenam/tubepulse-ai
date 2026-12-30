@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { AiEngineStatus, FontScale, StudioSessionStatus, ThemeMode } from '@shared/types';
 import { api } from '../lib/api';
+import appIcon from '../assets/icon.png';
 
 interface TitleBarProps {
   studioStatus?: StudioSessionStatus;
@@ -56,11 +57,11 @@ export const TitleBar: React.FC<TitleBarProps> = ({
     <header className="h-11 shrink-0 flex items-center justify-between px-3 border-b border-white/[0.08] bg-[#09090E]/90 backdrop-blur-xl app-drag select-none z-40">
       {/* Left Brand */}
       <div className="flex items-center gap-2.5 app-no-drag">
-        <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-[#FF2E54] via-[#6366F1] to-[#10B981] p-[1px] shadow-lg shadow-[#FF2E54]/20">
-          <div className="w-full h-full rounded-[7px] bg-[#0B0B11] flex items-center justify-center">
-            <Activity className="w-3.5 h-3.5 text-[#FF2E54]" />
-          </div>
-        </div>
+        <img
+          src={appIcon}
+          alt="TubePulse AI"
+          className="w-6 h-6 rounded-md shadow-lg shadow-[#FF2E54]/20"
+        />
         <span className="text-xs font-bold tracking-wide text-zinc-100">
           TubePulse <span className="text-[#FF2E54]">AI</span>
         </span>

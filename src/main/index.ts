@@ -42,6 +42,13 @@ let captureEngine: CaptureEngine | null = null;
 let aiProvider: AiProviderService | null = null;
 
 function createMainWindow(): void {
+  const iconCandidates = [
+    path.join(process.resourcesPath, 'build', 'icon.ico'),
+    path.join(__dirname, '../../build/icon.ico'),
+    path.join(__dirname, '../../build/icon.png'),
+  ];
+  const windowIcon = iconCandidates.find((p) => fs.existsSync(p));
+
   mainWindow = new BrowserWindow({
     width: 1480,
     height: 920,
@@ -50,6 +57,7 @@ function createMainWindow(): void {
     frame: false,
     titleBarStyle: 'hidden',
     backgroundColor: '#07070A',
+    icon: windowIcon,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
