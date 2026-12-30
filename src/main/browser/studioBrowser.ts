@@ -5,9 +5,20 @@ import { IPC } from '@shared/channels';
 export const STUDIO_PARTITION = 'persist:yt-studio';
 export const STUDIO_HOME_URL = 'https://studio.youtube.com';
 
-// Clean, modern Windows Chrome User-Agent without Electron or app tokens
+// Clean, modern Chrome User-Agent matching the host OS without Electron or app tokens
 const CLEAN_CHROME_UA =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
+  process.platform === 'darwin'
+    ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36'
+    : process.platform === 'linux'
+    ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36'
+    : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
+
+const CHROME_PLATFORM_HEADER =
+  process.platform === 'darwin'
+    ? '"macOS"'
+    : process.platform === 'linux'
+    ? '"Linux"'
+    : '"Windows"';
 
 export class StudioBrowserManager {
   private mainWindow: BrowserWindow;
@@ -33,7 +44,7 @@ export class StudioBrowserManager {
         details.requestHeaders['Sec-CH-UA'] =
           '"Chromium";v="134", "Not:A-Brand";v="24", "Google Chrome";v="134"';
         details.requestHeaders['Sec-CH-UA-Mobile'] = '?0';
-        details.requestHeaders['Sec-CH-UA-Platform'] = '"Windows"';
+        details.requestHeaders['Sec-CH-UA-Platform'] = CHROME_PLATFORM_HEADER;
         callback({ requestHeaders: details.requestHeaders });
       }
     );

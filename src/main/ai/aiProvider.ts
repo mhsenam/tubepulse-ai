@@ -55,8 +55,11 @@ export class AiProviderService {
       if (c && fs.existsSync(c)) return c;
     }
 
+    const isWin = process.platform === 'win32';
+    const lookupCmd = isWin ? 'where.exe' : 'which';
+
     try {
-      const { stdout } = await execFileAsync('where.exe', [name], {
+      const { stdout } = await execFileAsync(lookupCmd, [name], {
         timeout: 3000,
         windowsHide: true,
       });
@@ -65,11 +68,13 @@ export class AiProviderService {
         .map((l) => l.trim())
         .filter((l) => l && fs.existsSync(l));
 
-      // Prefer .exe over .cmd over extensionless POSIX wrapper on Windows
-      const exe = lines.find((l) => l.toLowerCase().endsWith('.exe'));
-      if (exe) return exe;
-      const cmd = lines.find((l) => l.toLowerCase().endsWith('.cmd'));
-      if (cmd) return cmd;
+      if (isWin) {
+        // Prefer .exe over .cmd over extensionless POSIX wrapper on Windows
+        const exe = lines.find((l) => l.toLowerCase().endsWith('.exe'));
+        if (exe) return exe;
+        const cmd = lines.find((l) => l.toLowerCase().endsWith('.cmd'));
+        if (cmd) return cmd;
+      }
       if (lines[0]) return lines[0];
     } catch {
       // Not in PATH
@@ -80,28 +85,53 @@ export class AiProviderService {
 
   public async detectAgyBinary(): Promise<string | null> {
     const candidates: string[] = [];
-    if (process.env.LOCALAPPDATA) {
-      candidates.push(path.join(process.env.LOCALAPPDATA, 'agy', 'bin', 'agy.exe'));
+    if (process.platform === 'win32') {
+      if (process.env.LOCALAPPDATA) {
+        candidates.push(path.join(process.env.LOCALAPPDATA, 'agy', 'bin', 'agy.exe'));
+      }
+      candidates.push(path.join(os.homedir(), 'AppData', 'Local', 'agy', 'bin', 'agy.exe'));
+    } else {
+      candidates.push(
+        path.join(os.homedir(), '.local', 'bin', 'agy'),
+        '/usr/local/bin/agy',
+        '/opt/homebrew/bin/agy'
+      );
     }
-    candidates.push(path.join(os.homedir(), 'AppData', 'Local', 'agy', 'bin', 'agy.exe'));
     return this.findBinary('agy', candidates);
   }
 
   public async detectClaudeBinary(): Promise<string | null> {
     const candidates: string[] = [];
-    if (process.env.APPDATA) {
-      candidates.push(path.join(process.env.APPDATA, 'npm', 'claude.cmd'));
-    }
-    if (process.env.LOCALAPPDATA) {
-      candidates.push(path.join(process.env.LOCALAPPDATA, 'Programs', 'claude', 'claude.exe'));
+    if (process.platform === 'win32') {
+      if (process.env.APPDATA) {
+        candidates.push(path.join(process.env.APPDATA, 'npm', 'claude.cmd'));
+      }
+      if (process.env.LOCALAPPDATA) {
+        candidates.push(path.join(process.env.LOCALAPPDATA, 'Programs', 'claude', 'claude.exe'));
+      }
+    } else {
+      candidates.push(
+        path.join(os.homedir(), '.claude', 'local', 'claude'),
+        path.join(os.homedir(), '.local', 'bin', 'claude'),
+        '/usr/local/bin/claude',
+        '/opt/homebrew/bin/claude'
+      );
     }
     return this.findBinary('claude', candidates);
   }
 
   public async detectCodexBinary(): Promise<string | null> {
     const candidates: string[] = [];
-    if (process.env.APPDATA) {
-      candidates.push(path.join(process.env.APPDATA, 'npm', 'codex.cmd'));
+    if (process.platform === 'win32') {
+      if (process.env.APPDATA) {
+        candidates.push(path.join(process.env.APPDATA, 'npm', 'codex.cmd'));
+      }
+    } else {
+      candidates.push(
+        path.join(os.homedir(), '.local', 'bin', 'codex'),
+        '/usr/local/bin/codex',
+        '/opt/homebrew/bin/codex'
+      );
     }
     return this.findBinary('codex', candidates);
   }

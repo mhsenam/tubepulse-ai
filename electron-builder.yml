@@ -16,7 +16,7 @@ win:
     - target: nsis
       arch:
         - x64
-  artifactName: "${productName}-Setup-${version}.${ext}"
+  artifactName: "TubePulse-AI-Windows-Setup-${version}.${ext}"
 nsis:
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
@@ -27,3 +27,29 @@ nsis:
   shortcutName: TubePulse AI
   uninstallDisplayName: TubePulse AI
   deleteAppDataOnUninstall: false
+mac:
+  icon: build/icon.png
+  category: public.app-category.productivity
+  hardenedRuntime: false
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+  artifactName: "TubePulse-AI-macOS-${arch}-${version}.${ext}"
+linux:
+  icon: build/icon.png
+  category: Utility
+  maintainer: mhsenam
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  artifactName: "TubePulse-AI-Linux-${arch}-${version}.${ext}"

@@ -52,11 +52,20 @@ npx electron-builder install-app-deps
 npm run dev
 ```
 
-## 4. Packaging the Windows `.exe` Installer
+## 4. Downloads & Packaging (Windows, macOS & Linux)
+Pre-built installers for **Windows (`.exe`)**, **macOS Apple Silicon & Intel (`.dmg` / `.zip`)**, and **Linux (`.AppImage` / `.deb`)** are published on the [GitHub Releases](https://github.com/mhsenam/tubepulse-ai/releases) page.
+
+Build locally for your platform:
 ```powershell
+# Windows (NSIS .exe)
 npm run build:win
+
+# macOS (.dmg & .zip for arm64 + x64)
+npm run build:mac
+
+# Linux (.AppImage & .deb for x64)
+npm run build:linux
 ```
-Outputs both the NSIS installer (`release/TubePulse AI-Setup-1.0.0.exe`) and direct runnable executable (`release/win-unpacked/TubePulse AI.exe`).
 
 ---
 
