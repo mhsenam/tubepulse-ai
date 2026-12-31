@@ -134,6 +134,55 @@ function runAutoMigrations(sqlite: Database.Database): void {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS memory_neurons (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+      node_type TEXT NOT NULL,
+      label TEXT NOT NULL,
+      content TEXT NOT NULL,
+      activation_weight REAL NOT NULL DEFAULT 1.0,
+      access_count INTEGER NOT NULL DEFAULT 1,
+      keywords_json TEXT NOT NULL DEFAULT '[]',
+      source_ref TEXT,
+      last_activated_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_neurons_channel ON memory_neurons(channel_id);
+    CREATE INDEX IF NOT EXISTS idx_neurons_type ON memory_neurons(node_type);
+    CREATE INDEX IF NOT EXISTS idx_neurons_source ON memory_neurons(source_ref);
+
+    CREATE TABLE IF NOT EXISTS memory_synapses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      from_neuron_id INTEGER NOT NULL REFERENCES memory_neurons(id) ON DELETE CASCADE,
+      to_neuron_id INTEGER NOT NULL REFERENCES memory_neurons(id) ON DELETE CASCADE,
+      relation_type TEXT NOT NULL DEFAULT 'relates_to',
+      weight REAL NOT NULL DEFAULT 0.65,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_synapses_from ON memory_synapses(from_neuron_id);
+    CREATE INDEX IF NOT EXISTS idx_synapses_to ON memory_synapses(to_neuron_id);
+
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id INTEGER NOT NULL DEFAULT 1,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      activated_neuron_ids_json TEXT NOT NULL DEFAULT '[]',
+      model_used TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_chat_session ON chat_messages(session_id);
+
+    CREATE TABLE IF NOT EXISTS cloud_backups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      provider TEXT NOT NULL,
+      destination TEXT NOT NULL,
+      file_name TEXT NOT NULL,
+      remote_url TEXT,
+      status TEXT NOT NULL DEFAULT 'completed',
+      created_at TEXT NOT NULL
+    );
   `);
 
   // Seed default settings if absent
@@ -147,6 +196,8 @@ function runAutoMigrations(sqlite: Database.Database): void {
   insertSetting.run('preferredModel', 'auto');
   insertSetting.run('themeMode', 'dark');
   insertSetting.run('fontScale', 'md');
+  insertSetting.run('keepAliveEnabled', 'true');
+  insertSetting.run('keepAliveIntervalMin', '10');
 }
 
 export function initDatabase(): BetterSQLite3Database<typeof schema> {

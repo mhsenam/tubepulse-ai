@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Activity,
   Archive,
+  Brain,
   CalendarClock,
   ChevronLeft,
   ChevronRight,
@@ -39,6 +40,13 @@ const NAV_ITEMS: Array<{
   accent?: string;
 }> = [
   { id: 'dashboard', label: 'Command Center', sub: 'Bento Overview', icon: LayoutDashboard },
+  {
+    id: 'chat',
+    label: 'AI Channel Chat',
+    sub: 'Neural Memory Brain',
+    icon: Brain,
+    accent: 'text-[#10B981]',
+  },
   {
     id: 'studio',
     label: 'Studio Browser',

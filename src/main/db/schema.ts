@@ -151,3 +151,71 @@ export const appSettings = sqliteTable('app_settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 });
+
+export const memoryNeurons = sqliteTable(
+  'memory_neurons',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    channelId: integer('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    nodeType: text('node_type').notNull(),
+    label: text('label').notNull(),
+    content: text('content').notNull(),
+    activationWeight: real('activation_weight').notNull().default(1.0),
+    accessCount: integer('access_count').notNull().default(1),
+    keywordsJson: text('keywords_json').notNull().default('[]'),
+    sourceRef: text('source_ref'),
+    lastActivatedAt: text('last_activated_at').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_neurons_channel').on(table.channelId),
+    index('idx_neurons_type').on(table.nodeType),
+    index('idx_neurons_source').on(table.sourceRef),
+  ]
+);
+
+export const memorySynapses = sqliteTable(
+  'memory_synapses',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    fromNeuronId: integer('from_neuron_id')
+      .notNull()
+      .references(() => memoryNeurons.id, { onDelete: 'cascade' }),
+    toNeuronId: integer('to_neuron_id')
+      .notNull()
+      .references(() => memoryNeurons.id, { onDelete: 'cascade' }),
+    relationType: text('relation_type').notNull().default('relates_to'),
+    weight: real('weight').notNull().default(0.65),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_synapses_from').on(table.fromNeuronId),
+    index('idx_synapses_to').on(table.toNeuronId),
+  ]
+);
+
+export const chatMessages = sqliteTable(
+  'chat_messages',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    sessionId: integer('session_id').notNull().default(1),
+    role: text('role').notNull(),
+    content: text('content').notNull(),
+    activatedNeuronIdsJson: text('activated_neuron_ids_json').notNull().default('[]'),
+    modelUsed: text('model_used'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('idx_chat_session').on(table.sessionId)]
+);
+
+export const cloudBackups = sqliteTable('cloud_backups', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  provider: text('provider').notNull(),
+  destination: text('destination').notNull(),
+  fileName: text('file_name').notNull(),
+  remoteUrl: text('remote_url'),
+  status: text('status').notNull().default('completed'),
+  createdAt: text('created_at').notNull(),
+});

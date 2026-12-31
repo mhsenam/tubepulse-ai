@@ -1,16 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Cookie,
   Download,
+  HeartPulse,
   RefreshCw,
   Trash2,
   Upload,
   Users,
   X,
 } from 'lucide-react';
-import type { StudioSessionStatus } from '@shared/types';
+import type { SessionKeepAliveStatus, StudioSessionStatus } from '@shared/types';
 import { api } from '../lib/api';
+import { formatDateTime } from '../lib/format';
 
 interface CookieDrawerProps {
   open: boolean;
@@ -27,9 +29,34 @@ export const CookieDrawer: React.FC<CookieDrawerProps> = ({
 }) => {
   const [payload, setPayload] = useState('');
   const [busy, setBusy] = useState(false);
+  const [keepAlive, setKeepAlive] = useState<SessionKeepAliveStatus | null>(null);
+  const [refreshingWorker, setRefreshingWorker] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  useEffect(() => {
+    if (open) {
+      api.sessionKeepAlive.getStatus().then(setKeepAlive);
+    }
+  }, [open]);
+
   if (!open) return null;
+
+  const handleToggleKeepAlive = async () => {
+    if (!keepAlive) return;
+    const updated = await api.sessionKeepAlive.setEnabled(!keepAlive.enabled);
+    setKeepAlive(updated);
+  };
+
+  const handleTriggerKeepAlive = async () => {
+    setRefreshingWorker(true);
+    try {
+      const updated = await api.sessionKeepAlive.triggerNow();
+      setKeepAlive(updated);
+      onStatusUpdated();
+    } finally {
+      setRefreshingWorker(false);
+    }
+  };
 
   const handleImport = async () => {
     if (!payload.trim()) return;
@@ -140,6 +167,44 @@ export const CookieDrawer: React.FC<CookieDrawerProps> = ({
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
             </div>
+          </div>
+
+          {/* Session Keep-Alive Worker */}
+          <div className="p-4 rounded-xl bg-[#10B981]/8 border border-[#10B981]/25 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#10B981] flex items-center gap-1.5">
+                <HeartPulse className="w-4 h-4" />
+                Auto Session Keep-Alive Worker
+              </span>
+              <button
+                onClick={handleToggleKeepAlive}
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                  keepAlive?.enabled
+                    ? 'bg-[#10B981]/25 text-[#10B981]'
+                    : 'bg-zinc-700/60 text-zinc-400'
+                }`}
+              >
+                {keepAlive?.enabled ? 'ACTIVE' : 'PAUSED'}
+              </button>
+            </div>
+            <p className="text-[11px] text-zinc-300 leading-relaxed">
+              Automatically rotates Google/YouTube auth tokens every{' '}
+              <span className="font-mono-num">{keepAlive?.intervalMinutes ?? 10}m</span> while the
+              app is open, persists session cookies for 30 days, and maintains an encrypted DPAPI
+              auto-restore snapshot.
+            </p>
+            <div className="flex items-center justify-between text-[10px] font-mono-num text-zinc-400">
+              <span>Refreshes: {keepAlive?.refreshCount ?? 0}</span>
+              <span>Last: {formatDateTime(keepAlive?.lastRefreshAt)}</span>
+            </div>
+            <button
+              onClick={handleTriggerKeepAlive}
+              disabled={refreshingWorker}
+              className="w-full py-2 rounded-lg bg-[#10B981]/20 hover:bg-[#10B981]/30 border border-[#10B981]/30 text-xs font-semibold text-[#10B981] flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshingWorker ? 'animate-spin' : ''}`} />
+              {refreshingWorker ? 'Refreshing Session...' : 'Refresh & Persist Cookies Now'}
+            </button>
           </div>
 
           {/* Import */}

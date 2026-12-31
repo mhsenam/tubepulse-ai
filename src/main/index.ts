@@ -6,7 +6,10 @@ import { dbRepo } from './db/repository';
 import { secureStore } from './security/secureStore';
 import { StudioBrowserManager } from './browser/studioBrowser';
 import { cookieManager } from './browser/cookieManager';
+import { SessionKeepAliveWorker } from './browser/sessionKeepAlive';
 import { CaptureEngine } from './browser/captureEngine';
+import { neuralMemory } from './memory/neuralMemory';
+import { googleDriveBackup } from './backup/googleDriveBackup';
 import { AiProviderService } from './ai/aiProvider';
 import {
   ALGORITHM_BRIEFING_JSON_SCHEMA,
@@ -38,6 +41,7 @@ app.commandLine.appendSwitch('disable-blink-features', 'AutomationControlled');
 
 let mainWindow: BrowserWindow | null = null;
 let studioBrowser: StudioBrowserManager | null = null;
+let sessionKeepAlive: SessionKeepAliveWorker | null = null;
 let captureEngine: CaptureEngine | null = null;
 let aiProvider: AiProviderService | null = null;
 
@@ -75,8 +79,17 @@ function createMainWindow(): void {
   });
 
   studioBrowser = new StudioBrowserManager(mainWindow);
+  sessionKeepAlive = new SessionKeepAliveWorker(studioBrowser);
+  sessionKeepAlive.start();
   captureEngine = new CaptureEngine(studioBrowser, mainWindow);
   aiProvider = new AiProviderService(mainWindow);
+
+  // Sync Neural Memory Graph on startup so AI Chat is immediately ready
+  try {
+    neuralMemory.syncChannelBrain();
+  } catch {
+    // non-fatal on fresh DB
+  }
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
   if (devServerUrl) {
@@ -86,6 +99,8 @@ function createMainWindow(): void {
   }
 
   mainWindow.on('closed', () => {
+    sessionKeepAlive?.stop();
+    sessionKeepAlive = null;
     studioBrowser?.destroy();
     studioBrowser = null;
     captureEngine = null;
@@ -147,10 +162,106 @@ function registerIpcHandlers(): void {
     return cookieManager.switchChannel(studioBrowser);
   });
 
+  // Session Keep-Alive Worker
+  ipcMain.handle(IPC.SESSION_KEEPALIVE_STATUS, () => sessionKeepAlive?.getStatus());
+  ipcMain.handle(IPC.SESSION_KEEPALIVE_TRIGGER, () => sessionKeepAlive?.refreshNow());
+  ipcMain.handle(IPC.SESSION_KEEPALIVE_TOGGLE, (_e, enabled: boolean) =>
+    sessionKeepAlive?.setEnabled(Boolean(enabled))
+  );
+
+  // Neural Memory Brain & AI Channel Chat
+  ipcMain.handle(IPC.MEMORY_GET_STATS, () => neuralMemory.getStats());
+  ipcMain.handle(IPC.MEMORY_SYNC_NOW, () => neuralMemory.syncChannelBrain());
+  ipcMain.handle(IPC.MEMORY_ADD_FACT, (_e, payload: { label: string; content: string }) =>
+    neuralMemory.addUserFact(payload.label, payload.content)
+  );
+  ipcMain.handle(IPC.CHAT_GET_MESSAGES, () => neuralMemory.getChatMessages(60));
+  ipcMain.handle(IPC.CHAT_CLEAR, () => {
+    neuralMemory.clearChat();
+    return true;
+  });
+  ipcMain.handle(IPC.CHAT_SEND_MESSAGE, async (_e, userMessage: string) => {
+    if (!aiProvider) throw new Error('AI provider unavailable');
+    const cleanMsg = userMessage.trim();
+    if (!cleanMsg) throw new Error('Message cannot be empty.');
+
+    // Ensure brain has latest data
+    if (neuralMemory.getStats().totalNeurons === 0) {
+      neuralMemory.syncChannelBrain();
+    }
+
+    // Save user message
+    neuralMemory.saveChatMessage({ role: 'user', content: cleanMsg });
+
+    // 2-hop Spreading Activation across Neural Memory Graph
+    const activeNeurons = neuralMemory.activateSubgraph(cleanMsg, 14);
+    const recentHistory = neuralMemory.getChatMessages(10);
+    const lang = (dbRepo.getSetting('reportLanguage', 'fa') as 'fa' | 'en') || 'fa';
+    const tz = dbRepo.getSetting('timezone', 'America/New_York');
+
+    const memoryBlock = activeNeurons
+      .map((n) => `[Neuron #${n.id} | ${n.nodeType} | w=${n.activationWeight}] ${n.label}\n${n.content}`)
+      .join('\n\n');
+
+    const historyBlock = recentHistory
+      .slice(0, -1)
+      .map((m) => `${m.role === 'user' ? 'Creator' : 'TubePulse AI'}: ${m.content.slice(0, 600)}`)
+      .join('\n');
+
+    const prompt = `You are TubePulse AI, the creator's personal YouTube Channel Strategist with complete mastery over their channel via a Synaptic Neural Memory Graph.
+Primary Timezone: ${tz} (when mentioning publish times, show New York ET first and converted Tehran time in parentheses).
+${
+  lang === 'fa'
+    ? 'زبان پاسخ: به زبان فارسی روان، دقیق، کاربردی و ساختارمند (با Markdown تمیز) پاسخ بده و به اعداد، ویدیوها و شواهد واقعی کانال ارجاع بده.'
+    : 'Respond in clear, structured Markdown citing exact channel metrics and videos.'
+}
+
+=== ACTIVATED NEURAL MEMORY SUBGRAPH (TOP RELEVANT NEURONS) ===
+${memoryBlock || 'No channel data scanned yet. Advise the user to run Full Auto-Scan.'}
+
+=== RECENT CONVERSATION ===
+${historyBlock || '(New conversation)'}
+
+=== CREATOR QUESTION ===
+${cleanMsg}`;
+
+    const { answer, modelUsed } = await aiProvider.runMemoryChat({ prompt });
+    const saved = neuralMemory.saveChatMessage({
+      role: 'assistant',
+      content: answer,
+      activatedNeuronIds: activeNeurons.map((n) => n.id),
+      modelUsed,
+    });
+    return saved;
+  });
+
+  // Google Drive Cloud Backup
+  ipcMain.handle(IPC.GDRIVE_STATUS, () => googleDriveBackup.getStatus());
+  ipcMain.handle(IPC.GDRIVE_BACKUP_NOW, (_e, mode?: 'auto' | 'api' | 'desktop') =>
+    googleDriveBackup.backupNow(mode || 'auto')
+  );
+  ipcMain.handle(IPC.GDRIVE_SET_TOKEN, (_e, token: string) =>
+    googleDriveBackup.setApiToken(token)
+  );
+  ipcMain.handle(IPC.GDRIVE_PICK_FOLDER, () => {
+    if (!mainWindow) throw new Error('Main window unavailable');
+    return googleDriveBackup.pickSyncFolder(mainWindow);
+  });
+  ipcMain.handle(IPC.GDRIVE_OPEN_OAUTH_HELP, () => {
+    googleDriveBackup.openOAuthHelper();
+    return true;
+  });
+
   // Capture Engine
-  ipcMain.handle(IPC.CAPTURE_START_AUTO_SCAN, () => {
+  ipcMain.handle(IPC.CAPTURE_START_AUTO_SCAN, async () => {
     if (!captureEngine) throw new Error('Capture engine unavailable');
-    return captureEngine.startFullAutoScan();
+    const res = await captureEngine.startFullAutoScan();
+    try {
+      neuralMemory.syncChannelBrain();
+    } catch {
+      // non-fatal
+    }
+    return res;
   });
   ipcMain.handle(IPC.CAPTURE_CANCEL_SCAN, () => {
     captureEngine?.cancelScan();

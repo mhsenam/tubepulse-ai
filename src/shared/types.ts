@@ -1,5 +1,6 @@
 export type PageRoute =
   | 'dashboard'
+  | 'chat'
   | 'studio'
   | 'vault'
   | 'schedule'
@@ -275,6 +276,87 @@ export interface AiStreamEvent {
 
 export type ThemeMode = 'dark' | 'light' | 'system';
 export type FontScale = 'sm' | 'md' | 'lg' | 'xl';
+
+export interface SessionKeepAliveStatus {
+  enabled: boolean;
+  running: boolean;
+  intervalMinutes: number;
+  lastRefreshAt: string | null;
+  lastResult: 'ok' | 'needs_login' | 'error' | 'idle';
+  refreshCount: number;
+  message: string;
+}
+
+export type NeuronType =
+  | 'channel_identity'
+  | 'video'
+  | 'metric_trend'
+  | 'strength'
+  | 'weakness'
+  | 'schedule_rule'
+  | 'algorithm_signal'
+  | 'idea'
+  | 'chat_fact'
+  | 'screenshot_insight';
+
+export interface MemoryNeuronRecord {
+  id: number;
+  channelId: number;
+  nodeType: NeuronType;
+  label: string;
+  content: string;
+  activationWeight: number;
+  accessCount: number;
+  keywords: string[];
+  sourceRef: string | null;
+  lastActivatedAt: string;
+  createdAt: string;
+}
+
+export interface MemorySynapseRecord {
+  id: number;
+  fromNeuronId: number;
+  toNeuronId: number;
+  relationType: string;
+  weight: number;
+}
+
+export interface NeuralMemoryStats {
+  totalNeurons: number;
+  totalSynapses: number;
+  byType: Record<string, number>;
+  topNeurons: MemoryNeuronRecord[];
+  synapses: MemorySynapseRecord[];
+  lastSyncedAt: string | null;
+}
+
+export interface ChatMessageRecord {
+  id: number;
+  sessionId: number;
+  role: 'user' | 'assistant';
+  content: string;
+  activatedNeuronIds: number[];
+  modelUsed: string | null;
+  createdAt: string;
+}
+
+export interface CloudBackupRecord {
+  id: number;
+  provider: 'google_drive_api' | 'google_drive_desktop';
+  destination: string;
+  fileName: string;
+  remoteUrl: string | null;
+  status: 'completed' | 'failed';
+  createdAt: string;
+}
+
+export interface GoogleDriveStatus {
+  desktopDrivePath: string | null;
+  hasApiToken: boolean;
+  autoBackupEnabled: boolean;
+  lastBackupAt: string | null;
+  backups: CloudBackupRecord[];
+}
 
 export interface AppSettingsMap {
   timezone: string;

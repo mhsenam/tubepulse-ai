@@ -15,11 +15,29 @@ export const IPC = {
   STUDIO_STATUS: 'studio:status',
   STUDIO_URL_CHANGED: 'studio:urlChanged',
 
-  // Cookie Manager
+  // Cookie Manager & Session Keep-Alive
   COOKIES_IMPORT: 'cookies:import',
   COOKIES_EXPORT: 'cookies:export',
   COOKIES_CLEAR: 'cookies:clear',
   COOKIES_SWITCH_CHANNEL: 'cookies:switchChannel',
+  SESSION_KEEPALIVE_STATUS: 'session:keepAliveStatus',
+  SESSION_KEEPALIVE_TRIGGER: 'session:keepAliveTrigger',
+  SESSION_KEEPALIVE_TOGGLE: 'session:keepAliveToggle',
+
+  // Neural Memory & AI Channel Chat
+  MEMORY_GET_STATS: 'memory:getStats',
+  MEMORY_SYNC_NOW: 'memory:syncNow',
+  MEMORY_ADD_FACT: 'memory:addFact',
+  CHAT_GET_MESSAGES: 'chat:getMessages',
+  CHAT_SEND_MESSAGE: 'chat:sendMessage',
+  CHAT_CLEAR: 'chat:clear',
+
+  // Google Drive Cloud Backup
+  GDRIVE_STATUS: 'gdrive:status',
+  GDRIVE_BACKUP_NOW: 'gdrive:backupNow',
+  GDRIVE_SET_TOKEN: 'gdrive:setToken',
+  GDRIVE_PICK_FOLDER: 'gdrive:pickFolder',
+  GDRIVE_OPEN_OAUTH_HELP: 'gdrive:openOAuthHelp',
 
   // Capture Engine
   CAPTURE_START_AUTO_SCAN: 'capture:startAutoScan',

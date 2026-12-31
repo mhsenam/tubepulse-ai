@@ -19,6 +19,9 @@ import { ScanProgressHud } from './components/ScanProgressHud';
 import { LightboxModal } from './components/LightboxModal';
 import { DashboardPage } from './pages/DashboardPage';
 
+const ChannelChatPage = lazy(() =>
+  import('./pages/ChannelChatPage').then((m) => ({ default: m.ChannelChatPage }))
+);
 const StudioBrowserPage = lazy(() =>
   import('./pages/StudioBrowserPage').then((m) => ({ default: m.StudioBrowserPage }))
 );
@@ -237,6 +240,7 @@ function AppShell() {
                 onInspectScreenshot={setLightboxShot}
               />
             )}
+            {route === 'chat' && <ChannelChatPage />}
             {route === 'studio' && (
               <StudioBrowserPage
                 suspended={overlayActive}

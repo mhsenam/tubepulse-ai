@@ -10,10 +10,16 @@ import type {
   CapturedScreenshotRecord,
   CaptureRunRecord,
   ChannelRecord,
+  ChatMessageRecord,
+  CloudBackupRecord,
+  GoogleDriveStatus,
   GrowthIdeaRecord,
   GrowthIdeaStatus,
+  MemoryNeuronRecord,
+  NeuralMemoryStats,
   ScanProgressEvent,
   ScheduleAuditRecord,
+  SessionKeepAliveStatus,
   StudioBounds,
   StudioSessionStatus,
   VideoRecord,
@@ -53,6 +59,28 @@ export interface TubePulseApi {
     export: () => Promise<string>;
     clear: () => Promise<void>;
     switchChannel: () => Promise<void>;
+  };
+  sessionKeepAlive: {
+    getStatus: () => Promise<SessionKeepAliveStatus>;
+    triggerNow: () => Promise<SessionKeepAliveStatus>;
+    setEnabled: (enabled: boolean) => Promise<SessionKeepAliveStatus>;
+  };
+  memory: {
+    getStats: () => Promise<NeuralMemoryStats>;
+    syncNow: () => Promise<NeuralMemoryStats>;
+    addFact: (payload: { label: string; content: string }) => Promise<MemoryNeuronRecord>;
+  };
+  chat: {
+    getMessages: () => Promise<ChatMessageRecord[]>;
+    sendMessage: (message: string) => Promise<ChatMessageRecord>;
+    clear: () => Promise<boolean>;
+  };
+  gdrive: {
+    getStatus: () => Promise<GoogleDriveStatus>;
+    backupNow: (mode?: 'auto' | 'api' | 'desktop') => Promise<CloudBackupRecord>;
+    setToken: (token: string) => Promise<boolean>;
+    pickFolder: () => Promise<string | null>;
+    openOAuthHelp: () => Promise<boolean>;
   };
   capture: {
     startAutoScan: () => Promise<CaptureRunRecord>;
@@ -135,6 +163,28 @@ const api: TubePulseApi = {
     export: () => ipcRenderer.invoke(IPC.COOKIES_EXPORT),
     clear: () => ipcRenderer.invoke(IPC.COOKIES_CLEAR),
     switchChannel: () => ipcRenderer.invoke(IPC.COOKIES_SWITCH_CHANNEL),
+  },
+  sessionKeepAlive: {
+    getStatus: () => ipcRenderer.invoke(IPC.SESSION_KEEPALIVE_STATUS),
+    triggerNow: () => ipcRenderer.invoke(IPC.SESSION_KEEPALIVE_TRIGGER),
+    setEnabled: (enabled) => ipcRenderer.invoke(IPC.SESSION_KEEPALIVE_TOGGLE, enabled),
+  },
+  memory: {
+    getStats: () => ipcRenderer.invoke(IPC.MEMORY_GET_STATS),
+    syncNow: () => ipcRenderer.invoke(IPC.MEMORY_SYNC_NOW),
+    addFact: (payload) => ipcRenderer.invoke(IPC.MEMORY_ADD_FACT, payload),
+  },
+  chat: {
+    getMessages: () => ipcRenderer.invoke(IPC.CHAT_GET_MESSAGES),
+    sendMessage: (message) => ipcRenderer.invoke(IPC.CHAT_SEND_MESSAGE, message),
+    clear: () => ipcRenderer.invoke(IPC.CHAT_CLEAR),
+  },
+  gdrive: {
+    getStatus: () => ipcRenderer.invoke(IPC.GDRIVE_STATUS),
+    backupNow: (mode) => ipcRenderer.invoke(IPC.GDRIVE_BACKUP_NOW, mode),
+    setToken: (token) => ipcRenderer.invoke(IPC.GDRIVE_SET_TOKEN, token),
+    pickFolder: () => ipcRenderer.invoke(IPC.GDRIVE_PICK_FOLDER),
+    openOAuthHelp: () => ipcRenderer.invoke(IPC.GDRIVE_OPEN_OAUTH_HELP),
   },
   capture: {
     startAutoScan: () => ipcRenderer.invoke(IPC.CAPTURE_START_AUTO_SCAN),
