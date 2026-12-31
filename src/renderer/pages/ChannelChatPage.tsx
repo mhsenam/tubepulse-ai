@@ -99,7 +99,7 @@ const NeuralThinkingBubble: React.FC = () => (
 
 export const ChannelChatPage: React.FC = () => {
   const qc = useQueryClient();
-  const { chatSending: sending, chatError: error, sendChatMessage } = useAiJobs();
+  const { chatSending: sending, chatStreamText, chatError: error, sendChatMessage } = useAiJobs();
 
   const [input, setInput] = useState('');
   const [syncing, setSyncing] = useState(false);
@@ -323,7 +323,16 @@ export const ChannelChatPage: React.FC = () => {
             </div>
           ))}
 
-          {sending && <NeuralThinkingBubble />}
+          {sending &&
+            (chatStreamText ? (
+              <div className="flex justify-start">
+                <div className="max-w-[88%] rounded-2xl p-4 text-xs bg-white/[0.04] border border-[#6366F1]/30 text-zinc-100">
+                  <MarkdownPreview content={chatStreamText} />
+                </div>
+              </div>
+            ) : (
+              <NeuralThinkingBubble />
+            ))}
 
           {error && (
             <div className="p-3 rounded-xl bg-[#FF2E54]/10 border border-[#FF2E54]/30 text-xs text-[#FF2E54]">

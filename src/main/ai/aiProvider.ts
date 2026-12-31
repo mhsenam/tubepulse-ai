@@ -568,7 +568,9 @@ export class AiProviderService {
 
   public async runMemoryChat(options: {
     prompt: string;
-  }): Promise<{ answer: string; modelUsed: string }> {
+    conversationId?: string;
+    effort?: 'low' | 'medium';
+  }): Promise<{ answer: string; modelUsed: string; conversationId?: string }> {
     const status = await this.getStatus();
     if (!status.ready) throw new Error(status.details);
 
@@ -580,13 +582,19 @@ export class AiProviderService {
 
     try {
       let answer: string;
+      let conversationId: string | undefined;
+
       if (status.provider === 'antigravity_cli' && status.binaryPath) {
-        answer = await this.invokeAgyCli({
+        const res = await this.invokeAgyCliWithMeta({
           agyPath: status.binaryPath,
           taskType: 'chat',
           prompt: options.prompt,
           screenshots: [],
+          conversationId: options.conversationId,
+          effort: options.effort || 'low',
         });
+        answer = res.text;
+        conversationId = res.conversationId;
       } else if (status.provider === 'claude_cli' && status.binaryPath) {
         answer = await this.invokeClaudeCli({
           claudePath: status.binaryPath,
@@ -616,7 +624,11 @@ export class AiProviderService {
         message: 'Channel AI reply ready.',
       });
 
-      return { answer: answer.trim(), modelUsed: `${status.provider} (${status.model})` };
+      return {
+        answer: answer.trim(),
+        modelUsed: `${status.provider} (${status.model})`,
+        conversationId,
+      };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       this.emitStream({ taskType: 'chat', status: 'error', message: msg });
@@ -653,10 +665,30 @@ export class AiProviderService {
     schema?: object;
     screenshots: CapturedScreenshotRecord[];
   }): Promise<string> {
+    const res = await this.invokeAgyCliWithMeta(opts);
+    return res.text;
+  }
+
+  private async invokeAgyCliWithMeta(opts: {
+    agyPath: string;
+    taskType: AiStreamEvent['taskType'];
+    prompt: string;
+    schema?: object;
+    screenshots: CapturedScreenshotRecord[];
+    conversationId?: string;
+    effort?: 'low' | 'medium';
+  }): Promise<{ text: string; conversationId?: string }> {
     const tmpDir = path.join(getAppDataRoot(), 'tmp');
     if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
 
     const args: string[] = ['--disable-slash-commands', '--dangerously-skip-permissions'];
+
+    if (opts.conversationId) {
+      args.push('--conversation', opts.conversationId);
+    }
+    if (opts.effort) {
+      args.push('--effort', opts.effort);
+    }
 
     const dirs = new Set<string>();
     for (const shot of opts.screenshots) {
@@ -693,7 +725,7 @@ export class AiProviderService {
 
     args.push('--print', fullPrompt.slice(0, 24000));
 
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<{ text: string; conversationId?: string }>((resolve, reject) => {
       const child = this.spawnCrossPlatform(opts.agyPath, args, workDir);
 
       let lineBuffer = '';
@@ -701,6 +733,7 @@ export class AiProviderService {
       let stderr = '';
       let finalResultPayload: string | null = null;
       let lastTextDelta = '';
+      let detectedConvId: string | undefined = opts.conversationId;
 
       const timeout = setTimeout(() => {
         try {
@@ -717,6 +750,7 @@ export class AiProviderService {
         try {
           const ev = JSON.parse(trimmed) as {
             event?: string;
+            conversation_id?: string;
             step_update?: {
               step_type?: string;
               state?: string;
@@ -725,10 +759,13 @@ export class AiProviderService {
               text_delta?: string;
             };
             result?: {
+              conversation_id?: string;
               response?: string;
               structured_output?: unknown;
             };
           };
+
+          if (ev.conversation_id) detectedConvId = ev.conversation_id;
 
           if (ev.event === 'init') {
             this.emitStream({
@@ -747,14 +784,18 @@ export class AiProviderService {
                 message: `Inspecting ${name} with Antigravity Vision...`,
               });
             } else if (su.step_type === 'agent_response') {
-              if (su.text_delta) lastTextDelta = su.text_delta;
-              this.emitStream({
-                taskType: opts.taskType,
-                status: 'running',
-                message: 'Synthesizing channel intelligence & structured report...',
-              });
+              if (su.text_delta) {
+                lastTextDelta = su.text_delta;
+                this.emitStream({
+                  taskType: opts.taskType,
+                  status: 'running',
+                  message: 'Synthesizing response...',
+                  chunk: su.text_delta,
+                });
+              }
             }
           } else if (ev.event === 'result' && ev.result) {
+            if (ev.result.conversation_id) detectedConvId = ev.result.conversation_id;
             if (ev.result.structured_output && typeof ev.result.structured_output === 'object') {
               finalResultPayload = JSON.stringify(ev.result.structured_output);
             } else if (typeof ev.result.response === 'string' && ev.result.response.trim()) {
@@ -795,12 +836,18 @@ export class AiProviderService {
             // ignore
           }
         }
-        if (finalResultPayload) return resolve(finalResultPayload);
-        if (lastTextDelta.trim()) return resolve(lastTextDelta);
-        if (code !== 0 && !rawStdout.trim()) {
-          return reject(new Error(`Antigravity CLI exited with code ${code}: ${stderr.slice(0, 500)}`));
+        if (finalResultPayload) {
+          return resolve({ text: finalResultPayload, conversationId: detectedConvId });
         }
-        resolve(unwrapCliJsonOutput(rawStdout));
+        if (lastTextDelta.trim()) {
+          return resolve({ text: lastTextDelta, conversationId: detectedConvId });
+        }
+        if (code !== 0 && !rawStdout.trim()) {
+          return reject(
+            new Error(`Antigravity CLI exited with code ${code}: ${stderr.slice(0, 500)}`)
+          );
+        }
+        resolve({ text: unwrapCliJsonOutput(rawStdout), conversationId: detectedConvId });
       });
     });
   }

@@ -17,6 +17,7 @@ import { DiagnosticsModal } from './components/DiagnosticsModal';
 import { CookieDrawer } from './components/CookieDrawer';
 import { ScanProgressHud } from './components/ScanProgressHud';
 import { LightboxModal } from './components/LightboxModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { DashboardPage } from './pages/DashboardPage';
 
 const ChannelChatPage = lazy(() =>
@@ -330,8 +331,10 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AiJobsProvider>
-      <AppShell />
-    </AiJobsProvider>
+    <ErrorBoundary>
+      <AiJobsProvider>
+        <AppShell />
+      </AiJobsProvider>
+    </ErrorBoundary>
   );
 }

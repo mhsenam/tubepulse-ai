@@ -60,10 +60,9 @@ function createMainWindow(): void {
     minHeight: 720,
     frame: false,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
-    backgroundColor: process.platform === 'darwin' ? '#00000000' : '#07070A',
+    backgroundColor: process.platform === 'darwin' ? '#00000000' : '#06060A',
     vibrancy: process.platform === 'darwin' ? 'under-window' : undefined,
     visualEffectState: process.platform === 'darwin' ? 'active' : undefined,
-    backgroundMaterial: process.platform === 'win32' ? 'acrylic' : undefined,
     icon: windowIcon,
     show: false,
     webPreferences: {
@@ -72,6 +71,13 @@ function createMainWindow(): void {
       nodeIntegration: false,
       sandbox: false,
     },
+  });
+
+  // Auto-recover if Chromium renderer ever crashes (prevents black screen)
+  mainWindow.webContents.on('render-process-gone', (_e, details) => {
+    if (details.reason !== 'clean-exit' && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.reload();
+    }
   });
 
   mainWindow.once('ready-to-show', () => {
@@ -178,6 +184,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC.CHAT_GET_MESSAGES, () => neuralMemory.getChatMessages(60));
   ipcMain.handle(IPC.CHAT_CLEAR, () => {
     neuralMemory.clearChat();
+    dbRepo.setSetting('chatAgyConversationId', '');
     return true;
   });
   ipcMain.handle(IPC.CHAT_SEND_MESSAGE, async (_e, userMessage: string) => {
@@ -185,72 +192,97 @@ function registerIpcHandlers(): void {
     const cleanMsg = userMessage.trim();
     if (!cleanMsg) throw new Error('Message cannot be empty.');
 
-    // Ensure brain has latest data
     if (neuralMemory.getStats().totalNeurons === 0) {
       neuralMemory.syncChannelBrain();
     }
 
-    // Read recent conversation BEFORE saving the new message so we have exact prior turns
-    const priorHistory = neuralMemory.getChatMessages(12);
-
-    // Save user message immediately so it persists even if user switches tabs
+    const priorHistory = neuralMemory.getChatMessages(10);
     neuralMemory.saveChatMessage({ role: 'user', content: cleanMsg });
 
-    // Combine current message + last 2 prior turns for spreading activation so short follow-ups
-    // like "اره بچین" activate the exact same topic neurons from the previous turn!
     const activationQuery = [
       cleanMsg,
-      ...priorHistory.slice(-2).map((m) => m.content.slice(-500)),
+      ...priorHistory.slice(-2).map((m) => m.content.slice(-300)),
     ].join(' ');
 
-    const activeNeurons = neuralMemory.activateSubgraph(activationQuery, 12);
+    const savedConvId = dbRepo.getSetting('chatAgyConversationId', '').trim();
+    const isContinuing = Boolean(savedConvId && priorHistory.length > 0);
+
+    // Compact, high-signal neural memory: fewer neurons when resuming cached conversation
+    const activeNeurons = neuralMemory.activateSubgraph(activationQuery, isContinuing ? 5 : 9);
     const lang = (dbRepo.getSetting('reportLanguage', 'fa') as 'fa' | 'en') || 'fa';
     const tz = dbRepo.getSetting('timezone', 'America/New_York');
 
-    // Keep last 8 turns completely intact (never chop off the end of previous AI questions!)
-    const historyBlock = priorHistory
-      .slice(-8)
-      .map((m) => {
-        const speaker = m.role === 'user' ? 'Creator' : 'TubePulse AI';
-        const body = m.content.length > 2200 ? `...${m.content.slice(-2200)}` : m.content;
-        return `[${speaker}]: ${body}`;
-      })
-      .join('\n\n');
-
-    // Keep each memory neuron concise so total prompt stays well under Windows argv limits
     const memoryBlock = activeNeurons
       .map(
         (n) =>
-          `- [${n.nodeType} | ${n.label}]: ${n.content.replace(/\s+/g, ' ').slice(0, 420)}`
+          `- [${n.nodeType} | ${n.label}]: ${n.content.replace(/\s+/g, ' ').slice(0, 260)}`
       )
       .join('\n');
 
-    const prompt = `You are TubePulse AI — the creator's super smart, friendly, down-to-earth YouTube growth buddy and strategist with complete mastery over their channel via a Synaptic Neural Memory Graph.
-Primary Timezone: ${tz} (always show New York ET first and converted Tehran time in parentheses).
-${
-  lang === 'fa'
-    ? 'لحن و زبان پاسخ: خیلی خودمونی، صمیمی، رفیقانه، باهوش و مستقیم به فارسی محاوره‌ایِ تمیز و حرفه‌ای حرف بزن (مثل یک دوست متخصص یوتیوب که واقعاً دلسوز رشد کانالت هست، نه لحن خشک و کتابی!). از Markdown تمیز (تیتر، بولت، بولد) استفاده کن و حتماً مکالمه قبلی را دقیق ادامه بده.'
-    : 'Tone: Warm, smart, friendly, direct YouTube growth partner. Use clean Markdown and directly continue the conversation.'
-}
+    const toneRule =
+      lang === 'fa'
+        ? 'لحن: خیلی خودمونی، رفیقانه، باهوش، کوتاه و مستقیم به فارسی محاوره‌ای تمیز (با Markdown). سریع و بدون حاشیه جواب بده.'
+        : 'Tone: Warm, smart, concise YouTube growth buddy using clean Markdown.';
 
-=== CREATOR'S LATEST MESSAGE (REPLY DIRECTLY TO THIS!) ===
+    let prompt: string;
+    if (isContinuing) {
+      // Fast continuation prompt (reuses Antigravity conversation cache!)
+      prompt = `${toneRule}
+[Relevant Channel Memory]:
+${memoryBlock}
+
+[Creator]: ${cleanMsg}`;
+    } else {
+      const historyBlock = priorHistory
+        .slice(-6)
+        .map((m) => `[${m.role === 'user' ? 'Creator' : 'AI'}]: ${m.content.slice(-1200)}`)
+        .join('\n');
+
+      prompt = `You are TubePulse AI — the creator's smart, friendly YouTube growth buddy. Timezone: ${tz} (show NY ET + Tehran in parentheses).
+${toneRule}
+
+=== CREATOR MESSAGE ===
 ${cleanMsg}
 
-=== CONVERSATION HISTORY (MAINTAIN FULL CONTINUITY) ===
-${historyBlock || '(First message in conversation)'}
+=== RECENT CHAT ===
+${historyBlock || '(New chat)'}
 
-=== ACTIVATED CHANNEL NEURAL MEMORY ===
+=== CHANNEL NEURAL MEMORY ===
 ${memoryBlock || 'No channel data scanned yet.'}`;
+    }
 
-    const { answer, modelUsed } = await aiProvider.runMemoryChat({ prompt });
+    let result: { answer: string; modelUsed: string; conversationId?: string };
+    try {
+      result = await aiProvider.runMemoryChat({
+        prompt,
+        conversationId: isContinuing ? savedConvId : undefined,
+        effort: 'low',
+      });
+    } catch {
+      // If resuming old conversation failed, retry fresh with recent history
+      dbRepo.setSetting('chatAgyConversationId', '');
+      const fallbackHistory = priorHistory
+        .slice(-6)
+        .map((m) => `[${m.role === 'user' ? 'Creator' : 'AI'}]: ${m.content.slice(-1200)}`)
+        .join('\n');
+      result = await aiProvider.runMemoryChat({
+        prompt: `${toneRule}\n\n=== CREATOR MESSAGE ===\n${cleanMsg}\n\n=== RECENT CHAT ===\n${fallbackHistory}\n\n=== CHANNEL NEURAL MEMORY ===\n${memoryBlock}`,
+        effort: 'low',
+      });
+    }
+
+    if (result.conversationId) {
+      dbRepo.setSetting('chatAgyConversationId', result.conversationId);
+    }
+
     const saved = neuralMemory.saveChatMessage({
       role: 'assistant',
-      content: answer,
+      content: result.answer,
       activatedNeuronIds: activeNeurons.map((n) => n.id),
-      modelUsed,
+      modelUsed: result.modelUsed,
     });
 
-    // Hebbian Memory Consolidation: store this chat turn as a connected neuron in the Neural Brain!
+    // Consolidate chat turn into Neural Memory Graph
     try {
       const channel = dbRepo.getPrimaryChannel();
       if (channel) {
@@ -258,11 +290,11 @@ ${memoryBlock || 'No channel data scanned yet.'}`;
           channelId: channel.id,
           nodeType: 'chat_fact',
           label: `Chat: ${cleanMsg.slice(0, 48)}`,
-          content: `سوال کاربر: ${cleanMsg}\nخلاصه پاسخ AI: ${answer.slice(0, 500)}`,
+          content: `سوال: ${cleanMsg}\nپاسخ: ${result.answer.slice(0, 380)}`,
           sourceRef: `chat:${saved.id}`,
-          weight: 1.5,
+          weight: 1.4,
         });
-        for (const n of activeNeurons.slice(0, 4)) {
+        for (const n of activeNeurons.slice(0, 3)) {
           neuralMemory.connectSynapse(turnNeuronId, n.id, 'remembers', 0.8);
         }
       }

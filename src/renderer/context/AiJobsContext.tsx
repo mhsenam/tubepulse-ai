@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 
@@ -8,6 +8,7 @@ interface AiJobsContextValue {
   running: Record<AiJobKey, boolean>;
   errors: Record<AiJobKey, string>;
   chatSending: boolean;
+  chatStreamText: string;
   chatError: string;
   runJob: (key: AiJobKey) => Promise<void>;
   sendChatMessage: (text: string) => Promise<void>;
@@ -31,7 +32,22 @@ export const AiJobsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     ideas: '',
   });
   const [chatSending, setChatSending] = useState(false);
+  const [chatStreamText, setChatStreamText] = useState('');
   const [chatError, setChatError] = useState('');
+
+  useEffect(() => {
+    const unsub = api.ai.onStream((ev) => {
+      if (ev.taskType !== 'chat') return;
+      if (ev.status === 'starting') {
+        setChatStreamText('');
+      } else if (ev.chunk) {
+        setChatStreamText(ev.chunk);
+      } else if (ev.status === 'completed' || ev.status === 'error') {
+        setChatStreamText('');
+      }
+    });
+    return unsub;
+  }, []);
 
   const clearError = useCallback((key: AiJobKey) => {
     setErrors((prev) => ({ ...prev, [key]: '' }));
@@ -52,6 +68,7 @@ export const AiJobsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (busy) return;
 
       setChatError('');
+      setChatStreamText('');
       try {
         await api.chat.sendMessage(clean);
         await qc.invalidateQueries({ queryKey: ['chat-messages'] });
@@ -60,6 +77,7 @@ export const AiJobsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setChatError(err instanceof Error ? err.message : String(err));
       } finally {
         setChatSending(false);
+        setChatStreamText('');
       }
     },
     [qc]
@@ -109,7 +127,16 @@ export const AiJobsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   return (
     <AiJobsContext.Provider
-      value={{ running, errors, chatSending, chatError, runJob, sendChatMessage, clearError }}
+      value={{
+        running,
+        errors,
+        chatSending,
+        chatStreamText,
+        chatError,
+        runJob,
+        sendChatMessage,
+        clearError,
+      }}
     >
       {children}
     </AiJobsContext.Provider>

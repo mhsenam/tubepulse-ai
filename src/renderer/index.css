@@ -63,15 +63,14 @@
     rgba(22, 22, 32, 0.56) 48%,
     rgba(14, 14, 22, 0.64) 100%
   );
-  backdrop-filter: blur(34px) saturate(185%);
-  -webkit-backdrop-filter: blur(34px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
   border: 1px solid rgba(255, 255, 255, 0.13);
   box-shadow:
     0 14px 40px -14px rgba(0, 0, 0, 0.72),
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     inset 0 -1px 0 rgba(255, 255, 255, 0.04);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
-  will-change: transform;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .glass-card:hover {
@@ -168,17 +167,19 @@ html[data-theme="light"] .light-strong {
   color: #0f172a;
 }
 
-/* Keep white text inside solid vibrant gradient/accent buttons */
-html[data-theme="light"] button.bg-gradient-to-r,
-html[data-theme="light"] button[class*="bg-[#6366F1]"],
-html[data-theme="light"] button[class*="bg-[#FF2E54]"],
-html[data-theme="light"] button[class*="bg-[#10B981]"] {
+/* Keep crisp white text/icons inside ALL solid vibrant gradient/accent surfaces (buttons, chat bubbles, icon orbs, badges) */
+html[data-theme="light"] [class*="bg-gradient-to-"],
+html[data-theme="light"] [class*="bg-[#6366F1]"]:not([class*="bg-[#6366F1]/"]),
+html[data-theme="light"] [class*="bg-[#FF2E54]"]:not([class*="bg-[#FF2E54]/"]),
+html[data-theme="light"] [class*="bg-[#10B981]"]:not([class*="bg-[#10B981]/"]),
+html[data-theme="light"] .keep-white {
   color: #ffffff !important;
 }
-html[data-theme="light"] button.bg-gradient-to-r *,
-html[data-theme="light"] button[class*="bg-[#6366F1]"] *,
-html[data-theme="light"] button[class*="bg-[#FF2E54]"] *,
-html[data-theme="light"] button[class*="bg-[#10B981]"] * {
+html[data-theme="light"] [class*="bg-gradient-to-"] *,
+html[data-theme="light"] [class*="bg-[#6366F1]"]:not([class*="bg-[#6366F1]/"]) *,
+html[data-theme="light"] [class*="bg-[#FF2E54]"]:not([class*="bg-[#FF2E54]/"]) *,
+html[data-theme="light"] [class*="bg-[#10B981]"]:not([class*="bg-[#10B981]/"]) *,
+html[data-theme="light"] .keep-white * {
   color: #ffffff !important;
 }
 
