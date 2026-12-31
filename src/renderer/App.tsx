@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   AiStreamEvent,
@@ -18,12 +18,25 @@ import { CookieDrawer } from './components/CookieDrawer';
 import { ScanProgressHud } from './components/ScanProgressHud';
 import { LightboxModal } from './components/LightboxModal';
 import { DashboardPage } from './pages/DashboardPage';
-import { StudioBrowserPage } from './pages/StudioBrowserPage';
-import { CaptureVaultPage } from './pages/CaptureVaultPage';
-import { ScheduleAuditorPage } from './pages/ScheduleAuditorPage';
-import { DiagnosticPage } from './pages/DiagnosticPage';
-import { AlgorithmRadarPage } from './pages/AlgorithmRadarPage';
-import { GrowthIdeasPage } from './pages/GrowthIdeasPage';
+
+const StudioBrowserPage = lazy(() =>
+  import('./pages/StudioBrowserPage').then((m) => ({ default: m.StudioBrowserPage }))
+);
+const CaptureVaultPage = lazy(() =>
+  import('./pages/CaptureVaultPage').then((m) => ({ default: m.CaptureVaultPage }))
+);
+const ScheduleAuditorPage = lazy(() =>
+  import('./pages/ScheduleAuditorPage').then((m) => ({ default: m.ScheduleAuditorPage }))
+);
+const DiagnosticPage = lazy(() =>
+  import('./pages/DiagnosticPage').then((m) => ({ default: m.DiagnosticPage }))
+);
+const AlgorithmRadarPage = lazy(() =>
+  import('./pages/AlgorithmRadarPage').then((m) => ({ default: m.AlgorithmRadarPage }))
+);
+const GrowthIdeasPage = lazy(() =>
+  import('./pages/GrowthIdeasPage').then((m) => ({ default: m.GrowthIdeasPage }))
+);
 
 const THEME_ORDER: ThemeMode[] = ['dark', 'light', 'system'];
 const FONT_ORDER: FontScale[] = ['sm', 'md', 'lg', 'xl'];
@@ -98,7 +111,7 @@ function AppShell() {
   const { data: aiStatus, refetch: refetchAi } = useQuery({
     queryKey: ['ai-status'],
     queryFn: () => api.ai.getStatus(),
-    refetchInterval: 30000,
+    refetchInterval: 60000,
   });
 
   const { data: runs = [] } = useQuery({
@@ -208,33 +221,43 @@ function AppShell() {
         />
 
         <main className="flex-1 h-full overflow-hidden relative">
-          {route === 'dashboard' && (
-            <DashboardPage
-              onNavigate={setRoute}
-              onAutoScan={handleAutoScan}
-              onInspectScreenshot={setLightboxShot}
-            />
-          )}
-          {route === 'studio' && (
-            <StudioBrowserPage
-              suspended={overlayActive}
-              isScanning={isScanning}
-              scanProgress={scanProgress}
-              recentShots={recentShots}
-              onOpenCookies={() => setCookieOpen(true)}
-              onManualSnap={handleManualSnap}
-              onAutoScan={handleAutoScan}
-              onCancelScan={() => api.capture.cancelScan()}
-              onDismissScan={() => setScanProgress(null)}
-              onOpenDashboard={() => setRoute('dashboard')}
-              onInspectScreenshot={setLightboxShot}
-            />
-          )}
-          {route === 'vault' && <CaptureVaultPage onInspectScreenshot={setLightboxShot} />}
-          {route === 'schedule' && <ScheduleAuditorPage />}
-          {route === 'diagnostic' && <DiagnosticPage />}
-          {route === 'algorithm' && <AlgorithmRadarPage />}
-          {route === 'ideas' && <GrowthIdeasPage />}
+          <Suspense
+            fallback={
+              <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="h-40 glass-card rounded-2xl animate-pulse" />
+                <div className="h-40 glass-card rounded-2xl animate-pulse" />
+                <div className="h-40 glass-card rounded-2xl animate-pulse" />
+              </div>
+            }
+          >
+            {route === 'dashboard' && (
+              <DashboardPage
+                onNavigate={setRoute}
+                onAutoScan={handleAutoScan}
+                onInspectScreenshot={setLightboxShot}
+              />
+            )}
+            {route === 'studio' && (
+              <StudioBrowserPage
+                suspended={overlayActive}
+                isScanning={isScanning}
+                scanProgress={scanProgress}
+                recentShots={recentShots}
+                onOpenCookies={() => setCookieOpen(true)}
+                onManualSnap={handleManualSnap}
+                onAutoScan={handleAutoScan}
+                onCancelScan={() => api.capture.cancelScan()}
+                onDismissScan={() => setScanProgress(null)}
+                onOpenDashboard={() => setRoute('dashboard')}
+                onInspectScreenshot={setLightboxShot}
+              />
+            )}
+            {route === 'vault' && <CaptureVaultPage onInspectScreenshot={setLightboxShot} />}
+            {route === 'schedule' && <ScheduleAuditorPage />}
+            {route === 'diagnostic' && <DiagnosticPage />}
+            {route === 'algorithm' && <AlgorithmRadarPage />}
+            {route === 'ideas' && <GrowthIdeasPage />}
+          </Suspense>
         </main>
       </div>
 

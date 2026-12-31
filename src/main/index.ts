@@ -55,8 +55,11 @@ function createMainWindow(): void {
     minWidth: 1120,
     minHeight: 720,
     frame: false,
-    titleBarStyle: 'hidden',
-    backgroundColor: '#07070A',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
+    backgroundColor: process.platform === 'darwin' ? '#00000000' : '#07070A',
+    vibrancy: process.platform === 'darwin' ? 'under-window' : undefined,
+    visualEffectState: process.platform === 'darwin' ? 'active' : undefined,
+    backgroundMaterial: process.platform === 'win32' ? 'acrylic' : undefined,
     icon: windowIcon,
     show: false,
     webPreferences: {

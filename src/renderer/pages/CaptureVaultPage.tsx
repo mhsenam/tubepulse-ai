@@ -9,6 +9,7 @@ import {
 import { Archive, Calendar, Camera, Eye, Layers } from 'lucide-react';
 import type { CapturedScreenshotRecord, CaptureRunRecord, VideoRecord } from '@shared/types';
 import { api } from '../lib/api';
+import { getCachedImageSync, loadCachedImage } from '../lib/imageCache';
 import { formatCompact, formatDateTime, formatDelta, pageTypeLabel } from '../lib/format';
 
 interface CaptureVaultPageProps {
@@ -43,14 +44,21 @@ export const CaptureVaultPage: React.FC<CaptureVaultPageProps> = ({ onInspectScr
   }, [runs, selectedRun]);
 
   useEffect(() => {
-    (selectedRun?.screenshots || []).forEach((s) => {
-      if (!thumbs[s.id]) {
-        api.capture.readImage(s.filePath).then((url) => {
-          if (url) setThumbs((p) => ({ ...p, [s.id]: url }));
+    let active = true;
+    for (const s of selectedRun?.screenshots || []) {
+      const syncHit = getCachedImageSync(s.filePath);
+      if (syncHit) {
+        setThumbs((p) => (p[s.id] ? p : { ...p, [s.id]: syncHit }));
+      } else {
+        loadCachedImage(s.filePath).then((url) => {
+          if (active && url) setThumbs((p) => (p[s.id] ? p : { ...p, [s.id]: url }));
         });
       }
-    });
-  }, [selectedRun, thumbs]);
+    }
+    return () => {
+      active = false;
+    };
+  }, [selectedRun]);
 
   const columns = useMemo(
     () => [

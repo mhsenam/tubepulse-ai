@@ -53,5 +53,18 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    target: 'esnext',
+    minify: 'esbuild',
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-charts': ['recharts'],
+          'vendor-motion': ['framer-motion'],
+          'vendor-tanstack': ['@tanstack/react-query', '@tanstack/react-table'],
+          'vendor-icons': ['lucide-react'],
+        },
+      },
+    },
   },
 });

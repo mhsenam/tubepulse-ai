@@ -39,6 +39,7 @@ const CODEX_MODELS: Array<{ id: string; label: string }> = [
 export class AiProviderService {
   private mainWindow: BrowserWindow;
   private cachedModels: AiModelOption[] | null = null;
+  private cachedProviders: { data: DetectedProviderInfo[]; ts: number } | null = null;
 
   constructor(mainWindow: BrowserWindow) {
     this.mainWindow = mainWindow;
@@ -168,7 +169,11 @@ export class AiProviderService {
     }
   }
 
-  public async detectAllProviders(): Promise<DetectedProviderInfo[]> {
+  public async detectAllProviders(forceRefresh = false): Promise<DetectedProviderInfo[]> {
+    if (!forceRefresh && this.cachedProviders && Date.now() - this.cachedProviders.ts < 60_000) {
+      return this.cachedProviders.data;
+    }
+
     const [agyPath, claudePath, codexPath] = await Promise.all([
       this.detectAgyBinary(),
       this.detectClaudeBinary(),
@@ -186,7 +191,7 @@ export class AiProviderService {
     const adcPath = this.findAdcCreds();
     const hasGemini = Boolean(apiKey || oauthPath || adcPath);
 
-    return [
+    const result: DetectedProviderInfo[] = [
       {
         id: 'antigravity_cli',
         name: 'Antigravity CLI',
@@ -225,6 +230,9 @@ export class AiProviderService {
           : 'No fallback key/OAuth configured',
       },
     ];
+
+    this.cachedProviders = { data: result, ts: Date.now() };
+    return result;
   }
 
   public async listModels(forceRefresh = false): Promise<AiModelOption[]> {
@@ -232,7 +240,7 @@ export class AiProviderService {
       return this.cachedModels;
     }
 
-    const providers = await this.detectAllProviders();
+    const providers = await this.detectAllProviders(forceRefresh);
     const list: AiModelOption[] = [
       { id: 'auto', label: 'Auto (Recommended Default)', provider: 'auto' },
     ];

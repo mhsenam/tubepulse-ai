@@ -28,6 +28,7 @@ import {
 } from 'recharts';
 import type { CapturedScreenshotRecord, PageRoute } from '@shared/types';
 import { api } from '../lib/api';
+import { getCachedImageSync, loadCachedImage } from '../lib/imageCache';
 import { formatCompact, formatDateTime, formatDelta, formatDuration, pageTypeLabel } from '../lib/format';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 
@@ -60,15 +61,22 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   };
 
   useEffect(() => {
+    let active = true;
     const shots = summary?.latestRun?.screenshots || [];
-    shots.forEach((s) => {
-      if (!thumbs[s.id]) {
-        api.capture.readImage(s.filePath).then((url) => {
-          if (url) setThumbs((p) => ({ ...p, [s.id]: url }));
+    for (const s of shots) {
+      const syncHit = getCachedImageSync(s.filePath);
+      if (syncHit) {
+        setThumbs((p) => (p[s.id] ? p : { ...p, [s.id]: syncHit }));
+      } else {
+        loadCachedImage(s.filePath).then((url) => {
+          if (active && url) setThumbs((p) => (p[s.id] ? p : { ...p, [s.id]: url }));
         });
       }
-    });
-  }, [summary?.latestRun?.screenshots, thumbs]);
+    }
+    return () => {
+      active = false;
+    };
+  }, [summary?.latestRun?.screenshots]);
 
   if (isLoading) {
     return (
