@@ -1,6 +1,6 @@
 {
   "name": "tubepulse-ai",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "TubePulse AI — AI-Powered YouTube Channel Intelligence, Schedule Auditor, and Growth Strategist",
   "main": "dist-electron/main/index.js",
   "author": "TubePulse AI",

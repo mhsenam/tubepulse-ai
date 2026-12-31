@@ -268,7 +268,7 @@ export interface ScanProgressEvent {
 }
 
 export interface AiStreamEvent {
-  taskType: 'diagnostic' | 'schedule' | 'algorithm' | 'ideas' | 'quick_ask';
+  taskType: 'diagnostic' | 'schedule' | 'algorithm' | 'ideas' | 'quick_ask' | 'chat';
   status: 'starting' | 'running' | 'completed' | 'error';
   message: string;
   chunk?: string;

@@ -573,7 +573,7 @@ export class AiProviderService {
     if (!status.ready) throw new Error(status.details);
 
     this.emitStream({
-      taskType: 'quick_ask',
+      taskType: 'chat',
       status: 'starting',
       message: `Thinking with Neural Memory (${status.provider})...`,
     });
@@ -583,27 +583,27 @@ export class AiProviderService {
       if (status.provider === 'antigravity_cli' && status.binaryPath) {
         answer = await this.invokeAgyCli({
           agyPath: status.binaryPath,
-          taskType: 'quick_ask',
+          taskType: 'chat',
           prompt: options.prompt,
           screenshots: [],
         });
       } else if (status.provider === 'claude_cli' && status.binaryPath) {
         answer = await this.invokeClaudeCli({
           claudePath: status.binaryPath,
-          taskType: 'quick_ask',
+          taskType: 'chat',
           prompt: options.prompt,
           screenshots: [],
         });
       } else if (status.provider === 'codex_cli' && status.binaryPath) {
         answer = await this.invokeCodexCli({
           codexPath: status.binaryPath,
-          taskType: 'quick_ask',
+          taskType: 'chat',
           prompt: options.prompt,
           screenshots: [],
         });
       } else {
         answer = await this.invokeGeminiRestFallback({
-          taskType: 'quick_ask',
+          taskType: 'chat',
           prompt: options.prompt,
           screenshots: [],
           provider: status.provider,
@@ -611,7 +611,7 @@ export class AiProviderService {
       }
 
       this.emitStream({
-        taskType: 'quick_ask',
+        taskType: 'chat',
         status: 'completed',
         message: 'Channel AI reply ready.',
       });
@@ -619,7 +619,7 @@ export class AiProviderService {
       return { answer: answer.trim(), modelUsed: `${status.provider} (${status.model})` };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.emitStream({ taskType: 'quick_ask', status: 'error', message: msg });
+      this.emitStream({ taskType: 'chat', status: 'error', message: msg });
       throw err;
     }
   }

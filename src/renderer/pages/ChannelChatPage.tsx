@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
 import {
   Brain,
-  Loader2,
+  Check,
+  Copy,
+  Download,
+  FileText,
   Plus,
   RefreshCw,
   Send,
@@ -12,6 +16,7 @@ import {
 import { api } from '../lib/api';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 import { formatDateTime } from '../lib/format';
+import { useAiJobs } from '../context/AiJobsContext';
 
 const QUICK_PROMPTS = [
   'بر اساس کل دیتای کانالم، مهم‌ترین کاری که این هفته باید انجام بدم چیه؟',
@@ -32,12 +37,73 @@ const NODE_COLORS: Record<string, string> = {
   chat_fact: '#14B8A6',
 };
 
+const NeuralThinkingBubble: React.FC = () => (
+  <motion.div
+    initial={{ opacity: 0, y: 8 }}
+    animate={{ opacity: 1, y: 0 }}
+    className="flex justify-start"
+  >
+    <div className="glass-card rounded-2xl px-4 py-3.5 max-w-md border border-[#6366F1]/35 space-y-2.5">
+      <div className="flex items-center gap-3">
+        <div className="relative w-8 h-8 flex items-center justify-center shrink-0">
+          <motion.span
+            animate={{ scale: [1, 1.55, 1], opacity: [0.45, 0, 0.45] }}
+            transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+            className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#FF2E54] via-[#6366F1] to-[#10B981]"
+          />
+          <motion.div
+            animate={{ rotate: [0, 8, -8, 0] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+            className="relative w-7 h-7 rounded-full bg-gradient-to-br from-[#FF2E54] via-[#6366F1] to-[#10B981] flex items-center justify-center shadow-lg shadow-[#6366F1]/30"
+          >
+            <Brain className="w-3.5 h-3.5 text-white" />
+          </motion.div>
+        </div>
+
+        <div className="rtl-content space-y-0.5">
+          <div className="text-xs font-bold text-white flex items-center gap-2">
+            <span>دارم فکر می‌کنم و حافظه عصبی کانالت رو وصل می‌کنم</span>
+            <span className="inline-flex items-center gap-1" dir="ltr">
+              {[0, 1, 2].map((i) => (
+                <motion.span
+                  key={i}
+                  animate={{ y: [0, -4, 0], opacity: [0.35, 1, 0.35] }}
+                  transition={{
+                    duration: 0.9,
+                    repeat: Infinity,
+                    delay: i * 0.18,
+                    ease: 'easeInOut',
+                  }}
+                  className="w-1.5 h-1.5 rounded-full bg-[#818CF8]"
+                />
+              ))}
+            </span>
+          </div>
+          <div className="text-[10px] text-zinc-400">
+            مرور مکالمه قبلی + فعال‌سازی نورون‌های مرتبط کانال...
+          </div>
+        </div>
+      </div>
+
+      {/* Animated Synaptic Pulse Bar */}
+      <div className="h-1 w-full rounded-full bg-white/[0.07] overflow-hidden">
+        <motion.div
+          animate={{ x: ['-100%', '220%'] }}
+          transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+          className="h-full w-1/2 rounded-full bg-gradient-to-r from-transparent via-[#6366F1] to-[#10B981]"
+        />
+      </div>
+    </div>
+  </motion.div>
+);
+
 export const ChannelChatPage: React.FC = () => {
   const qc = useQueryClient();
+  const { chatSending: sending, chatError: error, sendChatMessage } = useAiJobs();
+
   const [input, setInput] = useState('');
-  const [sending, setSending] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const [error, setError] = useState('');
+  const [copiedId, setCopiedId] = useState<number | null>(null);
   const [factLabel, setFactLabel] = useState('');
   const [factContent, setFactContent] = useState('');
   const [addingFact, setAddingFact] = useState(false);
@@ -60,18 +126,33 @@ export const ChannelChatPage: React.FC = () => {
   const handleSend = async (overrideText?: string) => {
     const text = (overrideText ?? input).trim();
     if (!text || sending) return;
-    setSending(true);
-    setError('');
     if (!overrideText) setInput('');
-    try {
-      await api.chat.sendMessage(text);
-      await qc.invalidateQueries({ queryKey: ['chat-messages'] });
-      await qc.invalidateQueries({ queryKey: ['neural-memory'] });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSending(false);
-    }
+    // Optimistically refresh shortly after send so user bubble appears immediately
+    const promise = sendChatMessage(text);
+    setTimeout(() => qc.invalidateQueries({ queryKey: ['chat-messages'] }), 120);
+    await promise;
+  };
+
+  const handleCopy = async (id: number, content: string) => {
+    await navigator.clipboard.writeText(content);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 2000);
+  };
+
+  const handleExportMd = async (id: number, content: string) => {
+    await api.export.markdown({
+      fileName: `tubepulse-chat-reply-${id}.md`,
+      content,
+    });
+  };
+
+  const handleExportPdf = async (id: number, content: string) => {
+    await api.export.pdf({
+      fileName: `tubepulse-chat-reply-${id}.pdf`,
+      title: 'پاسخ استراتژیست هوش مصنوعی TubePulse AI',
+      content,
+      isRtl: true,
+    });
   };
 
   const handleSyncBrain = async () => {
@@ -106,7 +187,6 @@ export const ChannelChatPage: React.FC = () => {
     await qc.invalidateQueries({ queryKey: ['chat-messages'] });
   };
 
-  // Build radial coordinates for mini neural graph SVG
   const graphNodes = (brain?.topNeurons || []).slice(0, 14);
   const nodePos = new Map<number, { x: number; y: number; color: string; label: string }>();
   graphNodes.forEach((n, idx) => {
@@ -134,9 +214,7 @@ export const ChannelChatPage: React.FC = () => {
               <Sparkles className="w-4 h-4 text-white" />
             </div>
             <div>
-              <h1 className="text-sm font-extrabold text-white">
-                AI Channel Strategist Chat
-              </h1>
+              <h1 className="text-sm font-extrabold text-white">AI Channel Strategist Chat</h1>
               <p className="text-[11px] text-zinc-400">
                 Powered by 2-Hop Synaptic Neural Memory ({brain?.totalNeurons ?? 0} neurons •{' '}
                 {brain?.totalSynapses ?? 0} synapses)
@@ -156,7 +234,7 @@ export const ChannelChatPage: React.FC = () => {
 
         {/* Messages Area */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {messages.length === 0 && (
+          {messages.length === 0 && !sending && (
             <div className="py-10 text-center space-y-4">
               <Brain className="w-10 h-10 text-[#6366F1] mx-auto opacity-80" />
               <div className="space-y-1">
@@ -164,8 +242,8 @@ export const ChannelChatPage: React.FC = () => {
                   هر سوالی درباره کانال یوتیوبت داری بپرس!
                 </div>
                 <p className="text-xs text-zinc-400 max-w-md mx-auto rtl-content text-center">
-                  حافظه عصبی (Neural Memory) تمام اسکن‌ها، ویدیوها، گزارش‌های عارضه‌یابی، زمان‌بندی و
-                  ایده‌های کانال تو را به هم متصل کرده تا پاسخ‌ها دقیق و فوق‌العاده سریع باشند.
+                  حافظه عصبی تمام اسکن‌ها، ویدیوها، گزارش‌ها و مکالمات قبلی ما رو به هم وصل کرده تا
+                  مثل یک رفیق متخصص و دقیق کمکت کنم.
                 </p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-w-2xl mx-auto pt-2">
@@ -188,19 +266,53 @@ export const ChannelChatPage: React.FC = () => {
               className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               <div
-                className={`max-w-[85%] rounded-2xl p-3.5 text-xs ${
+                className={`max-w-[88%] rounded-2xl p-4 text-xs ${
                   m.role === 'user'
-                    ? 'bg-gradient-to-br from-[#6366F1] to-[#4F46E5] text-white rtl-content'
+                    ? 'bg-gradient-to-br from-[#6366F1] to-[#4F46E5] text-white rtl-content shadow-md shadow-[#6366F1]/20'
                     : 'bg-white/[0.04] border border-white/[0.09] text-zinc-100'
                 }`}
               >
                 {m.role === 'assistant' ? (
                   <>
                     <MarkdownPreview content={m.content} />
-                    <div className="mt-2 pt-2 border-t border-white/[0.07] flex items-center justify-between gap-3 text-[10px] font-mono-num text-zinc-400">
-                      <span>{m.modelUsed || 'TubePulse Neural AI'}</span>
-                      <span>
-                        ⚡ {m.activatedNeuronIds.length} neurons fired • {formatDateTime(m.createdAt)}
+                    <div className="mt-3 pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleCopy(m.id, m.content)}
+                          className="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 flex items-center gap-1 transition-colors cursor-pointer"
+                          title="Copy reply"
+                        >
+                          {copiedId === m.id ? (
+                            <>
+                              <Check className="w-3 h-3 text-[#10B981]" />
+                              <span className="text-[#10B981]">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          onClick={() => handleExportMd(m.id, m.content)}
+                          className="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 flex items-center gap-1 transition-colors cursor-pointer"
+                          title="Export reply as Markdown"
+                        >
+                          <FileText className="w-3 h-3 text-[#818CF8]" />
+                          <span>MD</span>
+                        </button>
+                        <button
+                          onClick={() => handleExportPdf(m.id, m.content)}
+                          className="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 flex items-center gap-1 transition-colors cursor-pointer"
+                          title="Export reply as PDF"
+                        >
+                          <Download className="w-3 h-3 text-[#10B981]" />
+                          <span>PDF</span>
+                        </button>
+                      </div>
+                      <span className="font-mono-num text-zinc-400">
+                        ⚡ {m.activatedNeuronIds.length} neurons • {formatDateTime(m.createdAt)}
                       </span>
                     </div>
                   </>
@@ -211,14 +323,7 @@ export const ChannelChatPage: React.FC = () => {
             </div>
           ))}
 
-          {sending && (
-            <div className="flex justify-start">
-              <div className="px-4 py-3 rounded-2xl bg-white/[0.04] border border-white/[0.09] text-xs text-zinc-300 flex items-center gap-2">
-                <Loader2 className="w-4 h-4 text-[#6366F1] animate-spin" />
-                <span>Activating Neural Memory subgraph & composing reply...</span>
-              </div>
-            </div>
-          )}
+          {sending && <NeuralThinkingBubble />}
 
           {error && (
             <div className="p-3 rounded-xl bg-[#FF2E54]/10 border border-[#FF2E54]/30 text-xs text-[#FF2E54]">
@@ -249,7 +354,7 @@ export const ChannelChatPage: React.FC = () => {
             disabled={sending || !input.trim()}
             className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#FF2E54] to-[#6366F1] hover:brightness-110 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
-            {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            <Send className="w-4 h-4" />
             Send
           </button>
         </form>
@@ -273,7 +378,6 @@ export const ChannelChatPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Live Synaptic Graph SVG */}
           <div className="rounded-xl bg-black/35 border border-white/[0.07] p-2">
             <svg viewBox="0 0 300 210" className="w-full h-44">
               {(brain?.synapses || []).map((syn) => {
@@ -312,7 +416,6 @@ export const ChannelChatPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Top Active Neurons */}
           <div className="space-y-1.5 max-h-44 overflow-y-auto">
             {(brain?.topNeurons || []).slice(0, 8).map((n) => (
               <div
@@ -334,7 +437,6 @@ export const ChannelChatPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Teach Neural Memory a Permanent Fact */}
         <form onSubmit={handleAddFact} className="glass-card rounded-2xl p-4 space-y-2.5">
           <div className="text-xs font-bold text-white flex items-center gap-1.5">
             <Plus className="w-3.5 h-3.5 text-[#10B981]" />

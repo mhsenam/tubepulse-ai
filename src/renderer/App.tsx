@@ -152,9 +152,10 @@ function AppShell() {
     return unsub;
   }, [qc, refetchStudio]);
 
-  // Subscribe to AI stream status
+  // Subscribe to AI stream status (suppress noisy toast for interactive chat — chat has its own thinking animation)
   useEffect(() => {
     const unsub = api.ai.onStream((ev) => {
+      if (ev.taskType === 'chat') return;
       setAiToast(ev);
       if (ev.status === 'completed' || ev.status === 'error') {
         setTimeout(() => setAiToast(null), 4000);

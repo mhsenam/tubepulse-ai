@@ -7,7 +7,10 @@ export type AiJobKey = 'diagnostic' | 'schedule' | 'algorithm' | 'ideas';
 interface AiJobsContextValue {
   running: Record<AiJobKey, boolean>;
   errors: Record<AiJobKey, string>;
+  chatSending: boolean;
+  chatError: string;
   runJob: (key: AiJobKey) => Promise<void>;
+  sendChatMessage: (text: string) => Promise<void>;
   clearError: (key: AiJobKey) => void;
 }
 
@@ -27,10 +30,40 @@ export const AiJobsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     algorithm: '',
     ideas: '',
   });
+  const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState('');
 
   const clearError = useCallback((key: AiJobKey) => {
     setErrors((prev) => ({ ...prev, [key]: '' }));
   }, []);
+
+  const sendChatMessage = useCallback(
+    async (text: string) => {
+      const clean = text.trim();
+      if (!clean) return;
+      let busy = false;
+      setChatSending((prev) => {
+        if (prev) {
+          busy = true;
+          return prev;
+        }
+        return true;
+      });
+      if (busy) return;
+
+      setChatError('');
+      try {
+        await api.chat.sendMessage(clean);
+        await qc.invalidateQueries({ queryKey: ['chat-messages'] });
+        await qc.invalidateQueries({ queryKey: ['neural-memory'] });
+      } catch (err) {
+        setChatError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setChatSending(false);
+      }
+    },
+    [qc]
+  );
 
   const runJob = useCallback(
     async (key: AiJobKey) => {
@@ -75,7 +108,9 @@ export const AiJobsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   return (
-    <AiJobsContext.Provider value={{ running, errors, runJob, clearError }}>
+    <AiJobsContext.Provider
+      value={{ running, errors, chatSending, chatError, runJob, sendChatMessage, clearError }}
+    >
       {children}
     </AiJobsContext.Provider>
   );
